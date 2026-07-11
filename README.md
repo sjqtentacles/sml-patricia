@@ -55,6 +55,52 @@ structure MyPatricia = Patricia(MyKey)
 | `fromList pairs` | Build from a list |
 | `size t` | Number of stored entries |
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+builds a `StringPatricia` trie of filesystem-style paths and exercises
+`lookup`, `longestPrefixMatch`, `prefixSearch` (subtree listing), and `delete`
+(output is byte-identical under MLton and Poly/ML):
+
+```
+sml-patricia demo
+==================
+
+size after fromList = 6
+sorted entries (toList):
+  "/etc" -> 1
+  "/etc/hosts" -> 2
+  "/usr" -> 3
+  "/usr/bin" -> 4
+  "/usr/local/bin" -> 5
+  "/usr/local/lib" -> 6
+
+lookups:
+  lookup "/usr/bin" = SOME 4
+  lookup "/usr/local" = NONE
+  lookup "/var" = NONE
+
+longestPrefixMatch (longest stored key that is a prefix of the query):
+  longestPrefixMatch "/usr/local/bin/gcc" = SOME "/usr/local/bin" -> 5
+  longestPrefixMatch "/etc/hosts.d/x" = SOME "/etc/hosts" -> 2
+  longestPrefixMatch "/opt/app" = NONE
+
+prefixSearch (all stored keys starting with the query, subtree listing):
+  prefixSearch "/usr":
+    "/usr" -> 3
+    "/usr/bin" -> 4
+    "/usr/local/bin" -> 5
+    "/usr/local/lib" -> 6
+  prefixSearch "/usr/local":
+    "/usr/local/bin" -> 5
+    "/usr/local/lib" -> 6
+
+after delete "/usr/bin":
+  size = 5
+  lookup "/usr/bin" = NONE
+  lookup "/usr"     = SOME 3
+```
+
 ## Building
 
 ```
