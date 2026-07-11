@@ -32,7 +32,8 @@
      - `longestPrefixMatch : key * 'v t -> (key * 'v) option`
          the longest *stored* key that is a prefix of the query key
      - `prefixSearch : key * 'v t -> (key * 'v) list`
-         all entries whose key is a prefix of the query key, shortest-first
+         all entries whose key begins with the query key (i.e. the query is
+         a prefix of the stored key), sorted by `Key.compare`
      - `toList : 'v t -> (key * 'v) list`     (sorted by `Key.compare`)
      - `fromList : (key * 'v) list -> 'v t`
 
@@ -73,7 +74,8 @@ sig
   (* The longest *stored* key that is a prefix of the query (or NONE). *)
   val longestPrefixMatch : key * 'v t -> (key * 'v) option
 
-  (* All entries whose key is a prefix of the query, shortest-first. *)
+  (* All entries whose key begins with the query (i.e. the query is a
+     prefix of the stored key), sorted by Key.compare. *)
   val prefixSearch : key * 'v t -> (key * 'v) list
 
   val toList   : 'v t -> (key * 'v) list
