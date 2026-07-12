@@ -191,5 +191,104 @@ struct
       val td2 = P.insert ("hell", 22, td)
       val () = checkBool "re-insert hell" (true, P.lookup ("hell", td2) = SOME 22)
 
+      (* ==================================================== *)
+      val () = section "properties (sml-check)"
+      (* ==================================================== *)
+
+      (* small alphabet + short lengths so keys/prefixes actually overlap,
+         keeping test cases small and fast. *)
+      val genString = Check.resize 6 (Check.stringOf (Check.charRange (#"a", #"d")))
+      val smallInt = Check.choose (~500, 500)
+      val genKV = Check.tuple2 (genString, smallInt)
+      val genList = Check.resize 15 (Check.listOf genKV)
+
+      fun quote s = "\"" ^ s ^ "\""
+      fun showPair (k, v) = "(" ^ quote k ^ "," ^ Int.toString v ^ ")"
+      fun showPairList xs = "[" ^ String.concatWith "," (List.map showPair xs) ^ "]"
+
+      fun dedupStr ks =
+        List.foldr
+          (fn (k, acc) => if List.exists (fn k' => k' = k) acc then acc else k :: acc)
+          [] ks
+
+      (* insert-then-lookup round trips. *)
+      val () =
+        Harness.check "prop: insert-then-lookup returns the inserted value"
+          (case Check.quickCheck
+                  (Check.forAll
+                     (Check.tuple3 (genList, genString, smallInt))
+                     (fn (xs, k, v) => showPairList xs ^ " k=" ^ quote k ^ " v=" ^ Int.toString v)
+                     (fn (xs, k, v) =>
+                        let val t = fromPairs xs
+                            val t' = P.insert (k, v, t)
+                        in P.lookup (k, t') = SOME v end)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* delete-then-lookup returns NONE, whether or not the key was
+         present. *)
+      val () =
+        Harness.check "prop: delete-then-lookup returns NONE"
+          (case Check.quickCheck
+                  (Check.forAll
+                     (Check.tuple2 (genList, genString))
+                     (fn (xs, k) => showPairList xs ^ " k=" ^ quote k)
+                     (fn (xs, k) =>
+                        let val t = fromPairs xs
+                            val t' = P.delete (k, t)
+                        in P.lookup (k, t') = NONE end)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* prefixSearch agrees with a naive linear scan over the trie's own
+         key set using String.isPrefix. *)
+      val () =
+        Harness.check "prop: prefixSearch matches a naive linear-scan reference"
+          (case Check.quickCheck
+                  (Check.forAll
+                     (Check.tuple2 (genList, genString))
+                     (fn (xs, p) => showPairList xs ^ " prefix=" ^ quote p)
+                     (fn (xs, p) =>
+                        let
+                          val t = fromPairs xs
+                          val allKeys = keys t
+                          val naive = List.filter (fn k => String.isPrefix p k) allKeys
+                          val actual = List.map #1 (P.prefixSearch (p, t))
+                        in naive = actual end)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* deleting an inserted key removes it and only it. *)
+      val () =
+        Harness.check "prop: delete removes exactly the deleted key"
+          (case Check.quickCheck
+                  (Check.forAll
+                     (Check.tuple3 (genList, genString, smallInt))
+                     (fn (xs, k, v) => showPairList xs ^ " k=" ^ quote k ^ " v=" ^ Int.toString v)
+                     (fn (xs, k, v) =>
+                        let
+                          val t = fromPairs xs
+                          val t1 = P.insert (k, v, t)
+                          val t2 = P.delete (k, t1)
+                          val othersUnchanged =
+                            List.all
+                              (fn (k2, _) => k2 = k orelse P.lookup (k2, t2) = P.lookup (k2, t1))
+                              (P.toList t1)
+                        in P.lookup (k, t2) = NONE andalso othersUnchanged end)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* inserting a set of distinct keys yields a trie of exactly that
+         size. *)
+      val () =
+        Harness.check "prop: size after inserting N distinct keys = N"
+          (case Check.quickCheck
+                  (Check.forAll genList showPairList
+                     (fn xs =>
+                        let val distinct = dedupStr (List.map #1 xs)
+                            val t = fromPairs (List.map (fn k => (k, 0)) distinct)
+                        in P.size t = List.length distinct end)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
     in () end
 end
