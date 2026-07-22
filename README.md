@@ -1,5 +1,7 @@
 # sml-patricia
 
+[![CI](https://github.com/sjqtentacles/sml-patricia/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-patricia/actions/workflows/ci.yml)
+
 A compressed radix (Patricia) trie as a purely functional, persistent key-value
 map for Standard ML, parameterised over a key type with prefix operations.
 
